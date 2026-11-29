@@ -31,6 +31,8 @@ export class Body {
     this.sleepTimer = 0;
     this.grabbed = false;
     this.fuse = opts.fuse ?? 0; // tnt countdown seconds, 0 = not lit
+    this.fragile = !!opts.fragile; // glass: shatters on a hard hit
+    this.breakAt = opts.breakAt ?? Infinity; // impact strength that breaks it
     this.dead = false;
     this.impact = 0; // strongest impact this step, for sound + dust
     this.bornAt = 0;
@@ -449,7 +451,9 @@ export class World {
         if (strength > 60) {
           if (strength > a.impact) a.impact = strength;
           if (strength > b.impact) b.impact = strength;
-          this.onImpact(strength > 420 ? b : a, strength, px, py);
+          // both bodies: the yard needs to see the pair, so a fragile
+          // pane shatters whichever side of the contact it sits on
+          this.onImpact(a, b, strength, px, py);
         }
       }
     }

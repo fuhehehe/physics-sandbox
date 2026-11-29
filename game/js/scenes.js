@@ -32,7 +32,24 @@ export function setupShot(yard, name) {
       });
       rock.vx = -260;
       yard.world.add(rock);
+      // a fan blowing left across the floor, and two ice balls sliding
+      yard.spawn('fan', 980, FLOOR_Y - 26, Math.PI);
+      const ice1 = yard.spawn('ice', 850, 300, 0);
+      if (ice1) { ice1.vx = -220; ice1.vy = -60; }
+      const ice2 = yard.spawn('ice', 760, 220, 0);
+      if (ice2) { ice2.vx = -180; ice2.vy = -140; }
       return { readyAfter: 0.85, label: 'cover' };
+    }
+    case 'catapult': {
+      // The boulder slams the lever, the ball flies right and lands on
+      // the glass just as it shatters
+      yard.presetCatapult();
+      return { readyAfter: 1.85, label: 'catapult' };
+    }
+    case 'marble': {
+      // Marbles rolling down the chutes toward the green pad
+      yard.presetMarbleRun();
+      return { readyAfter: 1.6, label: 'marble' };
     }
     case 'collapse': {
       // Tower with TNT at its foot, fuse already burning
@@ -45,6 +62,13 @@ export function setupShot(yard, name) {
       });
       yard.world.add(t1);
       yard.world.add(t2);
+      // two glass panes flat on the floor — the blast will shatter them
+      for (const gx of [360, 440]) {
+        yard.world.add(makeBox(gx, FLOOR_Y - 5, 64, 10, {
+          kind: 'glass', color: '#bfe8ff', fragile: true, breakAt: 420,
+          restitution: 0.15, friction: 0.4,
+        }));
+      }
       tossBalls(yard, [
         { x: 700, y: 240, r: 20, color: '#ff9f1c', vx: -200, vy: -160 },
         { x: 800, y: 320, r: 20, color: '#6ee66e', vx: -240, vy: -100 },

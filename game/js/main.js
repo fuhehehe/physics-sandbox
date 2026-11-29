@@ -7,7 +7,7 @@ import { Particles } from './particles.js';
 import { makeCircle } from './physics.js';
 import { Renderer } from './render.js';
 import { setupShot } from './scenes.js';
-import { TOOLS, Yard } from './world.js';
+import { FLOOR_Y, TOOLS, Yard } from './world.js';
 
 const canvas = document.getElementById('game');
 const $ = (id) => document.getElementById(id);
@@ -54,14 +54,20 @@ const ICONS = {
   tnt: '<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="12" rx="1" fill="currentColor"/><path d="M12 8c0-3 2-4 4-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   eraser: '<svg viewBox="0 0 24 24"><path d="M5 19h14M7 15l7-7 3 3-4 4H9l-2-2z" fill="currentColor"/></svg>',
+  fan: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12V5M12 12l6 3.5M12 12l-6 3.5" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>',
+  spring: '<svg viewBox="0 0 24 24"><path d="M4 12h3l2-5 2 10 2-10 2 10 2-5h3" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
+  ice: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" opacity="0.85"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="1.6"/></svg>',
+  glass: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1" fill="currentColor" opacity="0.8"/><path d="M6 15l12-6" stroke="#fff" stroke-width="1.4"/></svg>',
 };
 
 for (const t of TOOLS) {
   const b = document.createElement('button');
-  b.className = 'tool';
+  b.className = 'tool' + (t.isNew ? ' new' : '');
   b.dataset.tool = t.id;
   b.title = `${t.name} — ${t.hint}`;
-  b.innerHTML = `${ICONS[t.id] || ''}<span>${t.name}</span><kbd>${TOOLS.indexOf(t) + 1}</kbd>`;
+  const idx = TOOLS.indexOf(t);
+  const key = idx < 9 ? String(idx + 1) : (idx === 9 ? '0' : '');
+  b.innerHTML = `${ICONS[t.id] || ''}<span>${t.name}</span><kbd>${key}</kbd>`;
   b.addEventListener('click', () => { sound.ensure(); selectTool(t.id); });
   toolBar.appendChild(b);
 }
@@ -115,11 +121,13 @@ $('windRange').addEventListener('input', (e) => {
   yard.world.wind = windVal * 2.4;
   $('windVal').textContent = windVal === 0 ? 'calm' : (windVal > 0 ? `→ ${windVal}` : `← ${-windVal}`);
 });
-for (const [id, fn] of [['presetTower', () => yard.presetTower()], ['presetDominoes', () => yard.presetDominoes()], ['presetPyramid', () => yard.presetPyramid()], ['presetBridge', () => yard.presetBridgeKit()]]) {
+for (const [id, fn] of [['presetTower', () => yard.presetTower()], ['presetDominoes', () => yard.presetDominoes()], ['presetPyramid', () => yard.presetPyramid()], ['presetBridge', () => yard.presetBridgeKit()], ['presetCatapult', () => yard.presetCatapult()], ['presetMarble', () => yard.presetMarbleRun()]]) {
   $(id).addEventListener('click', () => { sound.ensure(); fn(); });
 }
 
 // --- HUD ---------------------------------------------------------------------
+
+let lastScore = 0;
 
 function updateHud() {
   $('score').textContent = yard.score;
@@ -129,6 +137,23 @@ function updateHud() {
     const el = $(`ch-${key}`);
     el.classList.toggle('done', c.done);
     el.querySelector('.tick').textContent = c.done ? '✓' : '○';
+  }
+  const master = $('ch-master');
+  if (master) {
+    master.classList.toggle('done', yard.bonusPaid);
+    master.querySelector('.tick').textContent = yard.bonusPaid ? '✓' : '○';
+  }
+  const bh = $('bestHeight');
+  if (bh) bh.textContent = yard.bestHeight === null ? '—' : String(Math.round(FLOOR_Y - yard.bestHeight));
+  if (yard.score !== lastScore) {
+    lastScore = yard.score;
+    const toast = $('toast');
+    if (toast) {
+      toast.textContent = yard.events[0] || '';
+      toast.classList.remove('show');
+      void toast.offsetWidth;
+      toast.classList.add('show');
+    }
   }
   const feed = $('feed');
   feed.innerHTML = yard.events.map((e) => `<div>${e}</div>`).join('');
@@ -179,6 +204,7 @@ function frame(now) {
   let guard = 0;
   while (acc >= STEP && guard < 12) {
     input.updateGrab(STEP);
+    yard.applyGadgets(STEP);
     yard.world.step(STEP);
     yard.update(STEP);
     particles.update(STEP);

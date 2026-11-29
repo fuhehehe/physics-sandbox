@@ -2,6 +2,7 @@
 // TNT fuses and the three challenges. Knows nothing about drawing or input.
 
 import { Body, World, makeBox, makeCircle } from './physics.js';
+import { FAN_POWER, FAN_RANGE, SPRING_DAMP, SPRING_K, applyFanForces, applySprings } from './gadgets.js';
 
 export const WORLD_W = 1280;
 export const WORLD_H = 720;
@@ -22,6 +23,10 @@ export const TOOLS = [
   { id: 'tnt', name: 'TNT', hint: 'Click to place TNT, then Detonate (or press E)' },
   { id: 'pin', name: 'Pin', hint: 'Click to hammer in a steel pin' },
   { id: 'eraser', name: 'Eraser', hint: 'Click a body to remove it' },
+  { id: 'fan', name: 'Fan', hint: 'Place a blower — it pushes everything in front of it', isNew: true },
+  { id: 'spring', name: 'Spring', hint: 'Click two bodies to link them with a spring', isNew: true },
+  { id: 'ice', name: 'Ice Ball', hint: 'A slippery ice ball — it slides forever', isNew: true },
+  { id: 'glass', name: 'Glass', hint: 'A fragile glass pane — shatters on hard hits', isNew: true },
 ];
 
 const BALL_COLORS = ['#ff5d5d', '#4ecdc4', '#ffd23f', '#7b61ff', '#ff9f1c', '#6ee66e'];
@@ -41,9 +46,16 @@ export class Yard {
       stack: { name: 'Sky Stack', done: false, detail: 'Stack anything up past the star line' },
     };
     this.stackHold = 0;
+    this.fans = []; // { body, range, power, puff }
+    this.springs = []; // { a, b, rest, k, damp }
+    this.springPending = null; // first anchor body of a spring being placed
+    this.springPreview = null; // { ax, ay, mx, my } line while aiming a spring
+    this.presetStatics = []; // static bodies a preset placed (cleared with it)
+    this.bonusPaid = false;
+    this.bestHeight = null; // smallest y any dynamic body has reached
     this.events = []; // recent feed lines for the HUD
     this.buildStatics();
-    this.world.onImpact = (body, strength, x, y) => this.handleImpact(body, strength, x, y);
+    this.world.onImpact = (a, b, strength, x, y) => this.handleImpact(a, b, strength, x, y);
     this.world.onBodyLost = (body) => {
       if (body.kind === 'crown') this.log('The crown fell into the pit…');
     };
@@ -104,13 +116,53 @@ export class Yard {
       case 'pin':
         body = makeCircle(x, y, 12, { kind: 'pin', color: '#c7ccd6', static: true, restitution: 0.3, friction: 0.4 });
         break;
+      case 'fan':
+        body = makeCircle(x, y, 26, { kind: 'fan', color: '#3aa7ff', static: true, angle, restitution: 0.2, friction: 0.4 });
+        break;
+      case 'ice':
+        body = makeCircle(x, y, 20, { kind: 'ice', color: '#bfe8ff', restitution: 0.55, friction: 0.03, density: 0.9 });
+        break;
+      case 'glass':
+        body = makeBox(x, y, 64, 10, { kind: 'glass', color: '#bfe8ff', angle, fragile: true, breakAt: 420, restitution: 0.15, friction: 0.4 });
+        break;
       default:
         return null;
     }
     this.world.add(body);
+    if (tool === 'fan') this.fans.push({ body, range: FAN_RANGE, power: FAN_POWER, puff: 0 });
     this.spawned++;
     this.sound.pop();
     return body;
+  }
+
+  attachSpring(body) {
+    if (!this.springPending) {
+      this.springPending = body;
+      this.springPreview = { ax: body.x, ay: body.y, mx: body.x, my: body.y };
+      this.log('Spring anchored — click a second body');
+      return;
+    }
+    if (this.springPending === body) {
+      this.springPending = null;
+      this.springPreview = null;
+      return;
+    }
+    const rest = Math.hypot(body.x - this.springPending.x, body.y - this.springPending.y);
+    this.springs.push({ a: this.springPending, b: body, rest, k: SPRING_K, damp: SPRING_DAMP });
+    this.springPending = null;
+    this.springPreview = null;
+    this.sound.pop();
+    this.log('Spring linked!');
+  }
+
+  cancelSpring() {
+    this.springPending = null;
+    this.springPreview = null;
+  }
+
+  applyGadgets(dt) {
+    applyFanForces(this, dt);
+    applySprings(this, dt);
   }
 
   eraseAt(x, y) {
@@ -118,18 +170,39 @@ export class Yard {
     if (b) {
       this.particles.chips(b.x, b.y, 8, b.color);
       this.world.remove(b);
+      this.springs = this.springs.filter((s) => s.a !== b && s.b !== b);
+      if (this.springPending === b) { this.springPending = null; this.springPreview = null; }
       this.sound.pop();
       return true;
+    }
+    // fans are static, so bodyAt never returns them — check them directly
+    for (const f of this.fans) {
+      if (f.body.pointInside(x, y)) {
+        this.particles.chips(f.body.x, f.body.y, 8, '#3aa7ff');
+        this.world.remove(f.body);
+        this.fans.splice(this.fans.indexOf(f), 1);
+        this.sound.pop();
+        return true;
+      }
     }
     return false;
   }
 
-  handleImpact(body, strength, x, y) {
+  handleImpact(a, b, strength, x, y) {
     this.sound.thud(strength);
     if (strength > 500) this.particles.dust(x, y, 6, strength);
-    if (strength > 700 && body.kind === 'plank') this.particles.chips(x, y, 4, '#c98f4e');
+    for (const body of [a, b]) {
+      if (strength > 700 && body.kind === 'plank') this.particles.chips(x, y, 4, '#c98f4e');
+      if (body.fragile && !body.dead && strength > body.breakAt) {
+        body.dead = true;
+        this.world.remove(body);
+        this.particles.chips(body.x, body.y, 14, '#bfe8ff');
+        this.sound.pop();
+        this.log('Glass shattered!');
+      }
+      body.impact = 0;
+    }
     if (strength > 750) this.shake = Math.min(this.shake + strength / 240, 9);
-    body.impact = 0;
   }
 
   lightTnt(body) {
@@ -195,10 +268,10 @@ export class Yard {
         this.completeChallenge('crown', 500, c.x, c.y - 30);
       }
     }
-    // 2. Bridge: any ball or wheel resting on the green pad
+    // 2. Bridge: any ball, wheel or ice ball resting on the green pad
     if (!ch.bridge.done) {
       for (const b of this.world.bodies) {
-        if ((b.kind === 'ball' || b.kind === 'wheel') && !b.static
+        if ((b.kind === 'ball' || b.kind === 'wheel' || b.kind === 'ice') && !b.static
           && b.x > PAD.x0 && b.x < PAD.x1 && b.y > PAD.y - 60 && b.y < PAD.y + 10 && b.speed() < 60) {
           this.completeChallenge('bridge', 500, (PAD.x0 + PAD.x1) / 2, PAD.y - 40);
           break;
@@ -218,21 +291,49 @@ export class Yard {
         this.stackHold = 0;
       }
     }
+    // best height: the highest any dynamic body has reached
+    for (const b of this.world.bodies) {
+      if (!b.static && (this.bestHeight === null || b.y < this.bestHeight)) this.bestHeight = b.y;
+    }
+    // Yard Master: all three challenges, one extra prize
+    if (!this.bonusPaid && ch.crown.done && ch.bridge.done && ch.stack.done) {
+      this.bonusPaid = true;
+      this.score += 500;
+      this.particles.confetti(640, 300, 90);
+      this.sound.chime();
+      this.log('Yard Master! +500');
+    }
   }
 
   // --- presets ---------------------------------------------------------------
 
   clearDynamic() {
+    for (const f of this.fans) this.world.remove(f.body);
+    this.fans = [];
+    for (const b of this.presetStatics) this.world.remove(b);
+    this.presetStatics = [];
+    this.springs = [];
+    this.springPending = null;
+    this.springPreview = null;
     this.world.clearDynamic();
     this.crown = null;
     this.stackHold = 0;
     this.log('Yard cleared');
   }
 
+  // a preset's floating part: tracked so the next preset clears it too
+  addStatic(body) {
+    this.world.add(body);
+    this.presetStatics.push(body);
+    return body;
+  }
+
   resetChallenges() {
     for (const k of Object.keys(this.challenges)) this.challenges[k].done = false;
     this.score = 0;
     this.stackHold = 0;
+    this.bonusPaid = false;
+    this.bestHeight = null;
   }
 
   presetTower() {
@@ -318,5 +419,68 @@ export class Yard {
       kind: 'ball', color: '#ff5d5d', restitution: 0.72, friction: 0.35, density: 0.9,
     }));
     this.log('Bridge kit ready — roll a ball onto the green pad!');
+  }
+
+  presetCatapult() {
+    this.clearDynamic();
+    // A lever balanced on a steel pin: a ball on the left end, a matching
+    // ball on the right end to balance it, and a boulder dropped on the
+    // right end. The boulder slams the right end down, the left end
+    // whips up, and the ball is flung right onto the glass panes.
+    this.addStatic(makeCircle(900, FLOOR_Y - 40, 12, {
+      kind: 'pin', color: '#c7ccd6', static: true, restitution: 0.3, friction: 0.4,
+    }));
+    this.world.add(makeBox(900, FLOOR_Y - 59, 200, 14, {
+      kind: 'plank', color: '#b07a3e', angle: 0, restitution: 0.1, friction: 0.6,
+    }));
+    this.world.add(makeCircle(830, FLOOR_Y - 86, 20, {
+      kind: 'ball', color: '#ff5d5d', restitution: 0.72, friction: 0.35, density: 0.9,
+    }));
+    this.world.add(makeCircle(970, FLOOR_Y - 86, 20, {
+      kind: 'ball', color: '#4ecdc4', restitution: 0.72, friction: 0.35, density: 0.9,
+    }));
+    // the hammer: a boulder high above the right end, already falling
+    const rock = makeCircle(940, FLOOR_Y - 240, 42, {
+      kind: 'boulder', color: '#8d929c', restitution: 0.12, friction: 0.85, density: 2.6,
+    });
+    rock.vy = 250;
+    this.world.add(rock);
+    // glass panes flat on the floor where the ball comes down
+    for (const gx of [1140, 1190, 1240]) {
+      this.world.add(makeBox(gx, FLOOR_Y - 5, 64, 10, {
+        kind: 'glass', color: '#bfe8ff', fragile: true, breakAt: 420,
+        restitution: 0.15, friction: 0.4,
+      }));
+    }
+    this.log('Catapult armed — watch the ball fly!');
+  }
+
+  presetMarbleRun() {
+    this.clearDynamic();
+    // Four floating chutes, zig-zagging down to the right, ending above
+    // the green pad. The chutes are static; smooth marble balls roll
+    // down them and drop onto the pad.
+    const chutes = [
+      [280, 170, 260, 0.35],
+      [560, 300, 300, -0.35],
+      [320, 400, 260, 0.35],
+      [620, 510, 420, 0.30],
+    ];
+    for (const [x, y, w, angle] of chutes) {
+      this.addStatic(makeBox(x, y, w, 14, {
+        kind: 'plank', color: '#b07a3e', angle, static: true, restitution: 0.1, friction: 0.6,
+      }));
+    }
+    // marbles start resting on the first chute, spaced along its slope.
+    // Low friction and a running start keep the run lively.
+    const colors = ['#ff5d5d', '#4ecdc4', '#ffd23f'];
+    for (let i = 0; i < 3; i++) {
+      const m = makeCircle(170 + i * 45, 110 + i * 16, 20, {
+        kind: 'ball', color: colors[i], restitution: 0.3, friction: 0.08, density: 0.9,
+      });
+      m.vx = 120 + i * 20;
+      this.world.add(m);
+    }
+    this.log('Marble run ready — watch them roll to the pad!');
   }
 }

@@ -48,6 +48,13 @@ export class InputController {
       const b = this.yard.world.bodyAt(p.x, p.y);
       if (b && b.kind === 'tnt') { this.yard.lightTnt(b); return; }
     }
+    if (tool === 'spring') {
+      // click a body to anchor, click a second one to link them
+      const hit = this.yard.world.bodyAt(p.x, p.y);
+      if (hit) this.yard.attachSpring(hit);
+      else this.yard.cancelSpring();
+      return;
+    }
     // grabbing a body always wins over spawning
     const hit = this.yard.world.bodyAt(p.x, p.y);
     if (hit) {
@@ -70,6 +77,12 @@ export class InputController {
       this.drag.mx = p.x;
       this.drag.my = p.y;
     }
+    if (this.yard.springPending) {
+      this.yard.springPreview = {
+        ax: this.yard.springPending.x, ay: this.yard.springPending.y,
+        mx: p.x, my: p.y,
+      };
+    }
   }
 
   onUp(e) {
@@ -90,7 +103,7 @@ export class InputController {
       const s = this.spawnStart;
       const p = e ? this.toLogical(e.clientX, e.clientY) : this.mouse;
       let angle = 0;
-      if (tool === 'plank') {
+      if (tool === 'plank' || tool === 'fan') {
         const dx = p.x - s.x, dy = p.y - s.y;
         if (Math.hypot(dx, dy) > 12) angle = Math.atan2(dy, dx);
       }
@@ -128,15 +141,23 @@ export class InputController {
       case 'boulder': return { shape: 'circle', x: m.x, y: m.y, r: 42, color: '#8d929c' };
       case 'tnt': return { shape: 'poly', x: m.x, y: m.y, w: 44, h: 44, angle: 0, color: '#d92626' };
       case 'pin': return { shape: 'circle', x: m.x, y: m.y, r: 12, color: '#c7ccd6' };
+      case 'fan': return { shape: 'circle', x: m.x, y: m.y, r: 26, color: '#3aa7ff' };
+      case 'ice': return { shape: 'circle', x: m.x, y: m.y, r: 20, color: '#bfe8ff' };
+      case 'glass': return { shape: 'poly', x: m.x, y: m.y, w: 64, h: 10, angle: 0, color: '#bfe8ff' };
+      case 'spring': return null; // the preview line stands in for it
       default: return null;
     }
   }
 
   onKey(e) {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    const tools = ['hand', 'ball', 'crate', 'plank', 'wheel', 'boulder', 'tnt', 'pin', 'eraser'];
+    const tools = ['hand', 'ball', 'crate', 'plank', 'wheel', 'boulder', 'tnt', 'pin', 'eraser', 'fan', 'spring', 'ice', 'glass'];
+    if (e.key === '0') {
+      this.hooks.setTool(tools[9]);
+      return;
+    }
     const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= tools.length) {
+    if (n >= 1 && n <= 9) {
       this.hooks.setTool(tools[n - 1]);
       return;
     }

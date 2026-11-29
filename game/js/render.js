@@ -24,12 +24,13 @@ export class Renderer {
     }
     this.drawSky(ctx, time);
     this.drawGround(ctx);
-    this.drawStarLine(ctx, time);
+    this.drawStarLine(ctx, yard, time);
     this.drawPad(ctx, time);
     for (const b of yard.world.bodies) {
       if (b.static && (b.kind === 'floor' || b.kind === 'wall')) continue;
       this.drawBody(ctx, b, time);
     }
+    this.drawSprings(ctx, yard);
     particles.draw(ctx);
     if (ghost) this.drawGhost(ctx, ghost);
     if (drag) this.drawDrag(ctx, drag);
@@ -125,7 +126,7 @@ export class Renderer {
     ctx.fillText('THE GAP', (GAP_X0 + GAP_X1) / 2, FLOOR_Y + 34);
   }
 
-  drawStarLine(ctx, time) {
+  drawStarLine(ctx, yard, time) {
     const pulse = 0.55 + Math.sin(time * 3) * 0.25;
     ctx.save();
     ctx.strokeStyle = `rgba(255,210,63,${pulse})`;
@@ -146,6 +147,22 @@ export class Renderer {
     ctx.textAlign = 'left';
     ctx.fillText('STAR LINE — stack past here!', 70, STAR_Y + 4);
     ctx.restore();
+    // best-height flag at the highest point anything has reached
+    if (yard.bestHeight !== null && yard.bestHeight < FLOOR_Y - 30) {
+      ctx.save();
+      ctx.fillStyle = '#ff9f1c';
+      ctx.beginPath();
+      ctx.moveTo(60, yard.bestHeight - 14);
+      ctx.lineTo(60, yard.bestHeight + 4);
+      ctx.lineTo(70, yard.bestHeight - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('BEST', 74, yard.bestHeight + 2);
+      ctx.restore();
+    }
   }
 
   star(ctx, x, y, r, rot) {
@@ -203,6 +220,29 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
       return;
     }
+    if (b.kind === 'fan') {
+      ctx.fillStyle = '#2f6db3';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1d4a7a';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // three blades, spinning, aimed along the body's angle
+      ctx.save();
+      ctx.rotate(b.angle);
+      ctx.fillStyle = '#bfe3ff';
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.rotate((i / 3) * Math.PI * 2 + time * 7);
+        ctx.beginPath();
+        ctx.ellipse(r * 0.52, 0, r * 0.42, r * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+      ctx.fillStyle = '#dfe4ec';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     if (b.kind === 'wheel') {
       ctx.fillStyle = '#2f333d';
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
@@ -257,6 +297,19 @@ export class Renderer {
 
   drawPoly(ctx, b, time) {
     const { w, h } = b;
+    if (b.kind === 'glass') {
+      ctx.fillStyle = 'rgba(191,232,255,0.55)';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 + 8, h / 2 - 2);
+      ctx.lineTo(w / 2 - 8, -h / 2 + 2);
+      ctx.stroke();
+      return;
+    }
     if (b.kind === 'crown') {
       // flat-bottomed crown: sits stably on the tower, gold with gems
       ctx.fillStyle = '#ffd23f';
@@ -367,6 +420,40 @@ export class Renderer {
     ctx.strokeStyle = '#7b61ff';
     ctx.lineWidth = 2;
     ctx.stroke();
+    ctx.restore();
+  }
+
+  drawSprings(ctx, yard) {
+    ctx.save();
+    ctx.strokeStyle = '#ffd23f';
+    ctx.lineWidth = 2.5;
+    for (const s of yard.springs) {
+      if (!s.a || !s.b || s.a.dead || s.b.dead) continue;
+      const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 1) continue;
+      const px = -dy / d, py = dx / d;
+      const segs = 8;
+      ctx.beginPath();
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const off = (i === 0 || i === segs) ? 0 : (i % 2 === 0 ? 6 : -6);
+        const x = s.a.x + dx * t + px * off;
+        const y = s.a.y + dy * t + py * off;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    if (yard.springPreview) {
+      const p = yard.springPreview;
+      ctx.strokeStyle = 'rgba(255,210,63,0.8)';
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(p.ax, p.ay);
+      ctx.lineTo(p.mx, p.my);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
   }
 }

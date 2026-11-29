@@ -13,14 +13,17 @@
   <header id="topbar">
     <div class="brand">🏗️ CRASHYARD <span>physics sandbox</span></div>
     <div class="challenges">
-      <div class="chip" id="ch-crown" title="Knock the crown off its tower"><span class="tick">○</span> Topple the Crown</div>
-      <div class="chip" id="ch-bridge" title="Roll a ball onto the green pad across the gap"><span class="tick">○</span> Bridge Run</div>
-      <div class="chip" id="ch-stack" title="Stack anything up past the star line"><span class="tick">○</span> Sky Stack</div>
+      <div class="chip" id="ch-crown" title="Knock the crown off its tower"><span class="tick">○</span> Topple the Crown · 500</div>
+      <div class="chip" id="ch-bridge" title="Roll a ball onto the green pad across the gap"><span class="tick">○</span> Bridge Run · 500</div>
+      <div class="chip" id="ch-stack" title="Stack anything up past the star line"><span class="tick">○</span> Sky Stack · 500</div>
+      <div class="chip" id="ch-master" title="Finish all three challenges"><span class="tick">○</span> Yard Master · +500</div>
     </div>
-    <div class="stats">SCORE <b id="score">0</b> · BODIES <b id="bodies">0</b></div>
+    <div class="stats">SCORE <b id="score">0</b> · BODIES <b id="bodies">0</b> · BEST HEIGHT <b id="bestHeight">—</b></div>
   </header>
 
   <aside id="tools" aria-label="Build toolbar"></aside>
+
+  <div id="keys">Keys: 1–9, 0 tools · Space pause · E detonate · G flip gravity · C clear · S slow-mo</div>
 
   <div id="actions">
     <button id="pauseBtn">⏸ Pause</button>
@@ -39,6 +42,8 @@
       <button id="presetDominoes">Dominoes</button>
       <button id="presetPyramid">Ball Pyramid</button>
       <button id="presetBridge">Bridge Kit</button>
+      <button id="presetCatapult">Catapult</button>
+      <button id="presetMarble">Marble Run</button>
     </div>
     <label class="slider">Gravity <input id="gravRange" type="range" min="0" max="200" value="100"><b id="gravVal">100%</b></label>
     <label class="slider">Wind <input id="windRange" type="range" min="-100" max="100" value="0"><b id="windVal">calm</b></label>
@@ -46,6 +51,7 @@
   </div>
 
   <div id="feed" aria-live="polite"></div>
+  <div id="toast" aria-live="polite"></div>
 </div>
 <p id="status" role="status" aria-live="polite"></p>
 <script type="module" src="./js/main.js"></script>
