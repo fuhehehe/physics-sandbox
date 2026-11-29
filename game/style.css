@@ -1,0 +1,89 @@
+/* Crashyard — interface styling. The game canvas is the yard itself;
+   the chrome around it is the toolbar, score bar and controls. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1c2733; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+#stage { position: fixed; inset: 0; }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+button { font: inherit; cursor: pointer; border: none; border-radius: 8px; }
+
+/* --- top bar --- */
+#topbar {
+  position: absolute; top: 0; left: 0; right: 0; height: 52px;
+  display: flex; align-items: center; gap: 18px; padding: 0 14px;
+  background: linear-gradient(rgba(16, 24, 34, 0.88), rgba(16, 24, 34, 0.72));
+  color: #fff; z-index: 5;
+}
+.brand { font-weight: 900; font-size: 20px; letter-spacing: 1px; white-space: nowrap; }
+.brand span { font-weight: 500; font-size: 12px; color: #9fd8ff; letter-spacing: 0; }
+.challenges { display: flex; gap: 8px; flex: 1; justify-content: center; }
+.chip {
+  background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 5px 10px; border-radius: 999px; font-size: 12.5px; white-space: nowrap; color: #dfe9f2;
+}
+.chip .tick { color: #ffd23f; font-weight: 700; margin-right: 3px; }
+.chip.done { background: #2ecc71; border-color: #27ae60; color: #fff; }
+.chip.done .tick { color: #fff; }
+.stats { font-size: 13px; color: #cfe3f2; white-space: nowrap; }
+.stats b { color: #ffd23f; font-size: 17px; }
+
+/* --- left toolbar --- */
+#tools {
+  position: absolute; left: 10px; top: 64px; z-index: 5;
+  display: flex; flex-direction: column; gap: 6px; width: 84px;
+}
+.tool {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 7px 4px 6px; background: rgba(20, 30, 42, 0.88); color: #e8f1f8;
+  border: 2px solid rgba(255, 255, 255, 0.16); border-radius: 10px;
+}
+.tool svg { width: 24px; height: 24px; }
+.tool span { font-size: 11.5px; font-weight: 600; }
+.tool kbd {
+  font-size: 9px; color: #9fb4c4; background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px; padding: 0 4px; line-height: 1.4;
+}
+.tool:hover { border-color: rgba(255, 255, 255, 0.5); }
+.tool.active { background: #ffd23f; color: #231a00; border-color: #ffd23f; }
+.tool.active kbd { color: #6b5600; background: rgba(0, 0, 0, 0.12); }
+
+/* --- action buttons, right side --- */
+#actions {
+  position: absolute; right: 10px; top: 64px; z-index: 5;
+  display: flex; flex-direction: column; gap: 6px; width: 132px;
+}
+#actions button {
+  padding: 8px 10px; background: rgba(20, 30, 42, 0.88); color: #e8f1f8;
+  border: 2px solid rgba(255, 255, 255, 0.16); font-size: 13px; font-weight: 600; text-align: left;
+}
+#actions button:hover { border-color: rgba(255, 255, 255, 0.5); }
+#actions button.on { background: #7b61ff; border-color: #7b61ff; color: #fff; }
+#actions button.danger { background: #d92626; border-color: #ff6b6b; color: #fff; }
+
+/* --- bottom bar --- */
+#bottombar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; align-items: center; gap: 20px; padding: 8px 14px;
+  background: linear-gradient(rgba(16, 24, 34, 0.72), rgba(16, 24, 34, 0.88)); color: #dfe9f2;
+}
+.presets { display: flex; align-items: center; gap: 6px; }
+.presets .lbl { font-size: 12.5px; color: #9fd8ff; }
+.presets button {
+  padding: 6px 10px; background: rgba(255, 255, 255, 0.14); color: #fff;
+  font-size: 12.5px; font-weight: 600;
+}
+.presets button:hover { background: rgba(255, 255, 255, 0.28); }
+.slider { display: flex; align-items: center; gap: 8px; font-size: 12.5px; white-space: nowrap; }
+.slider input { width: 110px; accent-color: #ffd23f; }
+.slider b { color: #ffd23f; min-width: 42px; }
+#hint { margin-left: auto; font-size: 12.5px; color: #9fb4c4; font-style: italic; }
+
+/* --- event feed --- */
+#feed {
+  position: absolute; left: 104px; bottom: 52px; z-index: 4;
+  font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+#feed div { margin-top: 2px; }
+#feed div:first-child { color: #ffd23f; font-size: 15px; }

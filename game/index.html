@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crashyard — Physics Sandbox</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720" aria-label="Crashyard physics sandbox: build towers, roll balls, blow up TNT"></canvas>
+
+  <header id="topbar">
+    <div class="brand">🏗️ CRASHYARD <span>physics sandbox</span></div>
+    <div class="challenges">
+      <div class="chip" id="ch-crown" title="Knock the crown off its tower"><span class="tick">○</span> Topple the Crown</div>
+      <div class="chip" id="ch-bridge" title="Roll a ball onto the green pad across the gap"><span class="tick">○</span> Bridge Run</div>
+      <div class="chip" id="ch-stack" title="Stack anything up past the star line"><span class="tick">○</span> Sky Stack</div>
+    </div>
+    <div class="stats">SCORE <b id="score">0</b> · BODIES <b id="bodies">0</b></div>
+  </header>
+
+  <aside id="tools" aria-label="Build toolbar"></aside>
+
+  <div id="actions">
+    <button id="pauseBtn">⏸ Pause</button>
+    <button id="slowBtn">🐢 Slow-mo</button>
+    <button id="boomBtn" class="danger">💥 Detonate</button>
+    <button id="gravBtn">⬇ Gravity down</button>
+    <button id="clearBtn">🧹 Clear</button>
+    <button id="muteBtn">🔊 Sound</button>
+    <button id="resetBtn">↺ New game</button>
+  </div>
+
+  <div id="bottombar">
+    <div class="presets">
+      <span class="lbl">Presets:</span>
+      <button id="presetTower">Tower</button>
+      <button id="presetDominoes">Dominoes</button>
+      <button id="presetPyramid">Ball Pyramid</button>
+      <button id="presetBridge">Bridge Kit</button>
+    </div>
+    <label class="slider">Gravity <input id="gravRange" type="range" min="0" max="200" value="100"><b id="gravVal">100%</b></label>
+    <label class="slider">Wind <input id="windRange" type="range" min="-100" max="100" value="0"><b id="windVal">calm</b></label>
+    <div id="hint">Drag bodies around</div>
+  </div>
+
+  <div id="feed" aria-live="polite"></div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
